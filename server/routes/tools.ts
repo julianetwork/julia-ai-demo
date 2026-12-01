@@ -80,6 +80,10 @@ function resolve(req: Request): { session: DemoSession; callId: string | null; a
   const sessionId = (callId && sessionIdForCall(callId)) || body.call?.metadata?.demo_session_id;
   const session = typeof sessionId === "string" ? getSession(sessionId) : undefined;
   if (session) return { session, callId, attached: true };
+  // Phone calls from the Telnyx assistant (URL ends in ?line=telnyx) share one phone-line calendar,
+  // so a clash between two callers is caught just like on the web demo.
+  const line = typeof req.query.line === "string" && /^[a-z0-9-]{1,32}$/.test(req.query.line) ? req.query.line : null;
+  if (line) return { session: ephemeralSessionForCall(`line-${line}`), callId, attached: false };
   // A call with no demo page (e.g. Retell's dashboard test): keep a private scratch calendar per call.
   return { session: ephemeralSessionForCall(callId ?? "unknown"), callId, attached: false };
 }

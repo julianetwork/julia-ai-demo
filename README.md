@@ -59,6 +59,34 @@ On the free tier the service sleeps when idle, so the first visit can take about
 
 ---
 
+## Smooth, low-cost receptionist (under $0.06/min)
+
+Julia comes in two flavours that share one persona (`scripts/receptionist/persona.mjs`): quick, warm, a little witty, short turns, one question at a time. Both use the same scheduling endpoints, so double bookings are refused on either.
+
+| | Browser demo (this page) | Phone line |
+| --- | --- | --- |
+| Platform | Retell web call | Telnyx AI Assistant |
+| Approx. list cost | ≈ $0.075/min (Retell's floor is $0.055 infra + $0.015 voice + LLM) | ≈ $0.056/min web, ≈ $0.06/min inbound phone ($0.05 engine + ~$0.006 hosted open LLM + telephony) |
+| Set up with | `npm run tune:retell` | `npm run setup:phone` |
+
+Prices are published list rates at the time of writing. Check retellai.com/pricing and telnyx.com/pricing, and your real bills, before you quote a number. Telnyx bills per started minute.
+
+**Phone line (Telnyx):**
+
+```bash
+# in .env: TELNYX_API_KEY, PUBLIC_APP_URL (your Render URL), RETELL_TOOL_SECRET
+npm run setup:phone -- --dry-run   # prints the assistant config and the cost estimate
+npm run setup:phone                # creates the assistant; put the printed id in TELNYX_ASSISTANT_ID
+```
+
+Then assign a phone number to the assistant in Telnyx Mission Control, or set `TELNYX_TEXML_APP_ID`. Its scheduling webhooks call `/api/tools/...?line=telnyx`, which books into one shared phone-line calendar on the server, so two callers can't take the same slot. Like everything in this demo it is in memory: it clears after 2 hours idle or a restart.
+
+**Smoother browser demo (Retell):** `npm run tune:retell -- --dry-run`, then `npm run tune:retell`. This rewrites the agent's prompt, wires in both scheduling functions plus `end_call` (so the manual steps in [Retell configuration](#retell-configuration) are done for you), turns on backchannels ("mm-hm") and noise cancellation, speeds up turn-taking, caps calls at 6 minutes, and publishes. Afterwards it prints your real cost per minute from recent calls.
+
+The call screen fades to black when a call goes live, with a fluid, audio-reactive aura around the orb and a call timer.
+
+---
+
 ## Environment variables (`.env`)
 
 | Variable | Required | Default | Purpose |

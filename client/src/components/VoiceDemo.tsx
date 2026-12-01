@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import type { useVoiceCall } from "../hooks/useVoiceCall.ts";
 import { VoiceOrb, orbLabel } from "./VoiceOrb.tsx";
 import { CallControls } from "./CallControls.tsx";
@@ -19,6 +20,7 @@ const STEPS = [
 export function VoiceDemo({ call, activity, appointments }: { call: Call; activity: SchedulerActivity[]; appointments: DemoAppointment[] }) {
   const { phase, orbState, muted, error, endNote } = call;
   const live = phase === "live";
+  const elapsed = useCallTimer(live);
 
   return (
     <section className="section voice-demo" id="demo" aria-labelledby="demo-title">
@@ -40,6 +42,11 @@ export function VoiceDemo({ call, activity, appointments }: { call: Call; activi
                 <span className="dot" aria-hidden="true" />
                 {live ? (muted ? "Live · you're muted" : `Live · ${orbLabel(orbState).toLowerCase()}`) : orbLabel(orbState)}
               </span>
+              {live && (
+                <span className="stage__timer" aria-label={`Call time ${elapsed}`}>
+                  {elapsed}
+                </span>
+              )}
             </div>
 
             <VoiceOrb state={orbState} orbRef={call.orbRef} />
@@ -112,4 +119,17 @@ export function VoiceDemo({ call, activity, appointments }: { call: Call; activi
       </div>
     </section>
   );
+}
+
+/** mm:ss since the call went live; resets for each new call. */
+function useCallTimer(live: boolean) {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    if (!live) return;
+    const start = Date.now();
+    setSeconds(0);
+    const id = window.setInterval(() => setSeconds(Math.floor((Date.now() - start) / 1000)), 500);
+    return () => window.clearInterval(id);
+  }, [live]);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }

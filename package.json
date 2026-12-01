@@ -2,7 +2,7 @@
   "name": "julia-ai-demo",
   "version": "1.0.0",
   "private": true,
-  "description": "Julia AI — interactive voice receptionist demo for barbershops (Retell AI web calls).",
+  "description": "Julia AI \u2014 interactive voice receptionist demo for barbershops (Retell AI web calls).",
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -15,7 +15,9 @@
     "start": "NODE_ENV=production tsx server/index.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "tsx --test tests/*.test.ts",
-    "check:secrets": "node scripts/check-bundle-secrets.mjs"
+    "check:secrets": "node scripts/check-bundle-secrets.mjs",
+    "setup:phone": "node scripts/setup-telnyx-receptionist.mjs",
+    "tune:retell": "node scripts/tune-retell-agent.mjs"
   },
   "dependencies": {
     "dotenv": "^18.0.7",

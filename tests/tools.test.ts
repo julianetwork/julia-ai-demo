@@ -151,3 +151,28 @@ test("web calls require a live demo session", async () => {
   });
   assert.equal(res.status, 409);
 });
+
+test("Telnyx phone line: args at the root, one shared calendar, clashes refused", async () => {
+  // Telnyx webhook tools POST the arguments at the top level, with no Retell call object.
+  const phone = async (path: string, args: Record<string, unknown>) => {
+    const res = await fetch(`${base}/api/tools/${path}?line=telnyx`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-julia-tool-secret": process.env.RETELL_TOOL_SECRET! },
+      body: JSON.stringify(args),
+    });
+    return { status: res.status, json: (await res.json()) as any };
+  };
+  const first = await phone("book-appointment", { customer_name: "Sam", date: tomorrow, time: "7 PM" });
+  assert.equal(first.status, 200);
+  assert.equal(first.json.booked, true);
+  // A second caller asking for an overlapping time is refused and offered alternatives.
+  const clash = await phone("check-availability", { date: tomorrow, time: "7:30 PM" });
+  assert.equal(clash.json.available, false);
+  assert.ok(clash.json.alternatives.length > 0);
+  const unauth = await fetch(`${base}/api/tools/check-availability?line=telnyx`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ date: tomorrow, time: "9 AM" }),
+  });
+  assert.equal(unauth.status, 401);
+});
