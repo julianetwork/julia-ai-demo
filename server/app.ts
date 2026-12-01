@@ -8,6 +8,8 @@ import { callsRouter } from "./routes/calls.ts";
 import { demoSessionsRouter } from "./routes/demoSessions.ts";
 import { toolsRouter } from "./routes/tools.ts";
 import { log } from "./logger.ts";
+import { voiceRouter } from "./voice/routes.ts";
+import { pipelineReady, phoneReady } from "./voice/config.ts";
 
 export const app = express();
 app.disable("x-powered-by");
@@ -45,6 +47,7 @@ app.use((_req, res, next) => {
 });
 // Retell function calls need the raw body for signature checks, so they get their own parser.
 app.use("/api/tools", toolsRouter);
+app.use("/voice", voiceRouter);
 app.use("/api", express.json({ limit: "16kb" }));
 
 app.get("/api/health", (req, res) => {
@@ -54,6 +57,8 @@ app.get("/api/health", (req, res) => {
     retellConfigured: isRetellConfigured(),
     agentConfigured: Boolean(config.retellAgentId),
     toolSecretConfigured: Boolean(config.toolSecret),
+    // Self-hosted pipeline (Deepgram → LLM → Cartesia): HD browser calls and the phone line.
+    selfHosted: { browser: pipelineReady(), phone: phoneReady() },
     // Counts only (no addresses): use proxyHops as the value for TRUST_PROXY when hosted.
     proxyHops: Number.isFinite(minHops) ? minHops : countHops(req.get("x-forwarded-for")),
     trustProxy: String(config.trustProxy),

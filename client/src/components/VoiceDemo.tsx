@@ -7,7 +7,12 @@ import { SchedulingStatus } from "./SchedulingStatus.tsx";
 import type { DemoAppointment, SchedulerActivity } from "../../../shared/api.ts";
 import { AlertIcon, InfoIcon } from "./Icons.tsx";
 
-type Call = ReturnType<typeof useVoiceCall>;
+import type { Engine } from "../App.tsx";
+
+type Call = Pick<
+  ReturnType<typeof useVoiceCall>,
+  "phase" | "orbState" | "muted" | "error" | "endNote" | "transcript" | "transcriptState" | "callId" | "mismatch" | "orbRef" | "start" | "end" | "toggleMute"
+>;
 
 const STEPS = [
   { title: "Say hello", text: "Ask Julia what she can do for a barbershop." },
@@ -17,7 +22,16 @@ const STEPS = [
   { title: "Try a clash", text: "Start a new call and ask for the same time — Julia offers a free slot instead." },
 ];
 
-export function VoiceDemo({ call, activity, appointments }: { call: Call; activity: SchedulerActivity[]; appointments: DemoAppointment[] }) {
+interface Props {
+  call: Call;
+  activity: SchedulerActivity[];
+  appointments: DemoAppointment[];
+  engine: Engine;
+  /** Present only when the server offers the self-hosted HD engine. */
+  onEngineChange?: (e: Engine) => void;
+}
+
+export function VoiceDemo({ call, activity, appointments, engine, onEngineChange }: Props) {
   const { phase, orbState, muted, error, endNote } = call;
   const live = phase === "live";
   const elapsed = useCallTimer(live);
@@ -48,6 +62,29 @@ export function VoiceDemo({ call, activity, appointments }: { call: Call; activi
                 </span>
               )}
             </div>
+
+            {onEngineChange && (
+              <div className="engine-switch" role="radiogroup" aria-label="Voice engine">
+                {(
+                  [
+                    ["hd", "HD voice"],
+                    ["retell", "Retell"],
+                  ] as const
+                ).map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    role="radio"
+                    aria-checked={engine === value}
+                    className={`engine-switch__opt ${engine === value ? "is-on" : ""}`}
+                    disabled={phase !== "idle" && phase !== "ended" && phase !== "error"}
+                    onClick={() => onEngineChange(value)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
 
             <VoiceOrb state={orbState} orbRef={call.orbRef} />
 

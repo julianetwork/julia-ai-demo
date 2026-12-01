@@ -59,7 +59,40 @@ On the free tier the service sleeps when idle, so the first visit can take about
 
 ---
 
-## Smooth, low-cost receptionist (under $0.06/min)
+## Self-hosted HD voice (≈ $0.02–0.03/min)
+
+Julia's own voice pipeline runs inside this server, with no per-minute platform fee:
+
+```
+caller audio ─▶ Deepgram nova-3 (streaming speech-to-text) ─▶ LLM (streaming, tools) ─▶ Cartesia Sonic (streaming voice) ─▶ caller
+```
+
+| Part | Approx. list cost / min |
+| --- | --- |
+| Deepgram streaming speech-to-text | ~$0.008 |
+| LLM (gpt-4o-mini, or Groq/Llama for speed) | ~$0.002 |
+| Cartesia Sonic voice (only while Julia talks) | ~$0.01–0.015 |
+| Telnyx phone line (phone calls only) | ~$0.004 |
+| **Total** | **≈ $0.02–0.03** |
+
+Verify against your provider bills. Hosting is a normal web service (Render, Fly, a VPS).
+
+**Why it sounds smooth**
+* **Streaming everywhere.** The LLM's words go to the voice as they're written, in one continuous Cartesia context per reply, so Julia starts talking within a few hundred milliseconds and sentences keep natural intonation.
+* **Barge-in.** Talk over her and she stops mid-word: the voice is cancelled and queued audio is flushed. "Yeah" or "mm-hm" while she talks does not interrupt her.
+* **Crisp audio.** Browser calls are 16 kHz in and 24 kHz out, with echo cancellation and noise suppression on the mic. Phone calls stay in 8 kHz µ-law end to end, so nothing is transcoded.
+* **Natural pacing.** Short turns, a quick filler ("One sec, checking.") during calendar lookups, one "Still there?" after silence, and she hangs up after her goodbye has finished playing.
+* **Same booking rules.** Tools call the scheduler in-process, so 60-minute slots and no overlaps are enforced exactly as on the Retell demo. English and French are supported.
+
+**Set up**
+1. Add `DEEPGRAM_API_KEY`, `CARTESIA_API_KEY` and `LLM_API_KEY` to `.env` (see `.env.example`), then restart. The call stage shows an **HD voice / Retell** switch, defaulting to HD.
+2. **Phone line:** set `PUBLIC_APP_URL` and `TELNYX_PUBLIC_KEY`. In Telnyx, create a TeXML application whose voice webhook is `https://YOUR-APP/voice/telnyx/texml`, and assign your number to it. Phone bookings go to one shared phone-line calendar.
+
+**Code:** `server/voice/` (`agent.ts` is the conversation engine, `providers.ts` the Deepgram/Cartesia/LLM clients, `routes.ts` the Telnyx and browser entry points) and `client/src/hooks/useSelfHostedCall.ts`. Tests: `tests/voiceAgent.test.ts` covers streaming, booking, barge-in and hang-up with fakes, and `tests/voicePipeline.test.ts` runs a full phone call and browser call over real sockets against local stand-ins.
+
+---
+
+## Hosted-platform options (Retell / Telnyx AI Assistant)
 
 Julia comes in two flavours that share one persona (`scripts/receptionist/persona.mjs`): quick, warm, a little witty, short turns, one question at a time. Both use the same scheduling endpoints, so double bookings are refused on either.
 

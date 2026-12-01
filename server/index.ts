@@ -3,6 +3,7 @@ import { config, isRetellConfigured } from "./config.ts";
 import { disposeAllMonitors } from "./liveMonitor.ts";
 import { disposeAllSessions } from "./demoSessions.ts";
 import { log } from "./logger.ts";
+import { attachVoice } from "./voice/routes.ts";
 
 const server = app.listen(config.port, () => {
   log.info("server", `Julia AI demo API listening on http://localhost:${config.port}`);
@@ -15,6 +16,8 @@ const server = app.listen(config.port, () => {
   }
   if (config.isProduction) log.info("server", `open http://localhost:${config.port}`);
 });
+
+attachVoice(server);
 
 const shutdown = () => {
   disposeAllMonitors();

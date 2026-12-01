@@ -14,6 +14,7 @@ export default defineConfig({
     port: 5173,
     proxy: {
       "/api": { target: `http://localhost:${apiPort}`, changeOrigin: false },
+      "/voice": { target: `http://localhost:${apiPort}`, changeOrigin: false, ws: true },
     },
   },
   preview: { port: 4173 },
