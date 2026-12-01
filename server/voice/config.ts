@@ -33,6 +33,17 @@ export const voiceConfig = {
     baseUrl: str("LLM_BASE_URL", "https://api.openai.com/v1").replace(/\/+$/, ""),
     model: str("LLM_MODEL", "gpt-4o-mini"),
   },
+  /** Speech-to-speech (Grok-style): Gemini Live hears and speaks audio directly. */
+  gemini: {
+    apiKey: str("GEMINI_API_KEY"),
+    model: str("GEMINI_LIVE_MODEL", "gemini-3.1-flash-live-preview"),
+    /** Prebuilt voices include Aoede (warm), Leda (youthful), Kore (firm), Puck (upbeat), Charon (deep). */
+    voice: str("GEMINI_VOICE", "Aoede"),
+    url: str(
+      "GEMINI_LIVE_URL",
+      "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent",
+    ),
+  },
   telnyx: {
     apiKey: str("TELNYX_API_KEY"),
     /** Telnyx public key (Mission Control → Keys & Credentials → Public Key) to verify webhook signatures. */
@@ -47,5 +58,21 @@ export const voiceConfig = {
   browserCallsPerIp: num("CALL_RATE_LIMIT_MAX", 6),
 };
 
-export const pipelineReady = () => Boolean(voiceConfig.deepgram.apiKey && voiceConfig.cartesia.apiKey && voiceConfig.llm.apiKey);
+const cascadeReady = () => Boolean(voiceConfig.deepgram.apiKey && voiceConfig.cartesia.apiKey && voiceConfig.llm.apiKey);
+const geminiReady = () => Boolean(voiceConfig.gemini.apiKey);
+
+/**
+ * Which self-hosted engine answers calls:
+ *  - "gemini":  speech-to-speech (Gemini Live), the most natural, Grok-style feel. ≈ $0.015–0.03/min
+ *  - "cascade": Deepgram → LLM → Cartesia Sonic, the most control over voice and wording. ≈ $0.02–0.03/min
+ * VOICE_ENGINE picks one; by default Gemini is used when its key is set.
+ */
+export function voiceEngine(): "gemini" | "cascade" | null {
+  const want = str("VOICE_ENGINE").toLowerCase();
+  if (want === "gemini") return geminiReady() ? "gemini" : null;
+  if (want === "cascade") return cascadeReady() ? "cascade" : null;
+  return geminiReady() ? "gemini" : cascadeReady() ? "cascade" : null;
+}
+
+export const pipelineReady = () => voiceEngine() !== null;
 export const phoneReady = () => pipelineReady() && Boolean(voiceConfig.publicUrl);

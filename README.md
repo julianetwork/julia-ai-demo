@@ -59,7 +59,18 @@ On the free tier the service sleeps when idle, so the first visit can take about
 
 ---
 
-## Self-hosted HD voice (≈ $0.02–0.03/min)
+## Grok-style speech-to-speech (≈ $0.015–0.03/min)
+
+Grok's voice mode feels fast and human because one model hears the caller's audio and answers in audio, with no separate transcription and voice steps. xAI's own voice API lists about $0.08/min, so Julia uses the same kind of model through **Gemini Live** instead. It lists $3 per million audio-input tokens and $12 per million audio-output tokens, about $0.005/min listening plus about $0.018/min while she talks. Check Google's pricing page for current rates.
+
+* Replies in well under a second, with natural emotion, small reactions and the occasional laugh.
+* The model's own voice-activity detection handles turn-taking. When you talk over her, she stops and the queued audio is flushed.
+* The same booking tools and scheduler apply, so overlaps are refused. Live transcripts of both sides appear on the page.
+* Phone calls are converted between 8 kHz µ-law and 16/24 kHz PCM on the server (`server/voice/audio.ts`). Browser calls need no conversion.
+
+Set `GEMINI_API_KEY` (from Google AI Studio) and restart. It becomes the engine for the **HD voice** button and the phone line. `GEMINI_VOICE` picks the voice, `GEMINI_LIVE_MODEL` the model, and `VOICE_ENGINE=cascade` switches back to the pipeline below. Code: `server/voice/geminiLive.ts`. Tests: `tests/geminiLive.test.ts`.
+
+## Self-hosted HD voice pipeline (≈ $0.02–0.03/min)
 
 Julia's own voice pipeline runs inside this server, with no per-minute platform fee:
 

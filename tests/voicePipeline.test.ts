@@ -99,7 +99,7 @@ const until = async (cond: () => boolean, ms = 3000) => {
 
 test("health reports the self-hosted engine", async () => {
   const h = await (await fetch(`http://${base}/api/health`)).json();
-  assert.deepEqual(h.selfHosted, { browser: true, phone: true });
+  assert.deepEqual(h.selfHosted, { browser: true, phone: true, engine: "cascade" });
 });
 
 test("phone: TeXML webhook opens a one-time media stream; Julia greets and answers in µ-law", async () => {

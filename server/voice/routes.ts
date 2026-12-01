@@ -3,7 +3,8 @@ import type { Server, IncomingMessage } from "node:http";
 import { createPublicKey, randomBytes, randomUUID, verify as cryptoVerify } from "node:crypto";
 import { WebSocketServer, type WebSocket } from "ws";
 import { config } from "../config.ts";
-import { voiceConfig, pipelineReady, phoneReady } from "./config.ts";
+import { voiceConfig, pipelineReady, phoneReady, voiceEngine } from "./config.ts";
+import { GeminiLiveAgent } from "./geminiLive.ts";
 import { VoiceAgent, type AgentEvent, type Transport } from "./agent.ts";
 import { createCartesiaTts, createDeepgramStt, openAiCompatibleLlm } from "./providers.ts";
 import { getSession, ephemeralSessionForCall } from "../demoSessions.ts";
@@ -16,6 +17,13 @@ import { log, shortId } from "../logger.ts";
  *  - WS   /voice/telnyx/media   That stream: 8 kHz µ-law both ways (no transcoding anywhere).
  *  - WS   /voice/browser        HD web call from the demo page: 16 kHz in, 24 kHz out.
  */
+
+/** What both engines (cascade and speech-to-speech) expose to the transports. */
+interface CallAgent {
+  start(): void;
+  hear(audio: Buffer): void;
+  stop(reason?: string): void;
+}
 
 let activeCalls = 0;
 const streamTokens = new Map<string, number>(); // one-time tokens issued by the TeXML webhook
@@ -91,16 +99,21 @@ function allowBrowserCall(ip: string): boolean {
 
 function startAgent(ws: WebSocket, kind: "phone" | "browser", callId: string, transport: Transport, session = ephemeralSessionForCall("line-telnyx")) {
   activeCalls++;
-  const agent = new VoiceAgent({
-    callId,
-    session,
-    transport,
-    createStt: (h) => createDeepgramStt(kind === "phone" ? { encoding: "mulaw", sampleRate: 8000 } : { encoding: "linear16", sampleRate: 16000 }, h),
-    createTts: (h) => createCartesiaTts(transport.output, h),
-    llm: openAiCompatibleLlm,
-    timeZone: config.timeZone,
-    maxCallMs: voiceConfig.maxCallMs,
-  });
+  const input = kind === "phone" ? ({ encoding: "mulaw", sampleRate: 8000 } as const) : ({ encoding: "linear16", sampleRate: 16000 } as const);
+  const engine = voiceEngine();
+  const agent: CallAgent =
+    engine === "gemini"
+      ? new GeminiLiveAgent({ callId, session, transport, input, timeZone: config.timeZone, maxCallMs: voiceConfig.maxCallMs })
+      : new VoiceAgent({
+          callId,
+          session,
+          transport,
+          createStt: (h) => createDeepgramStt(input, h),
+          createTts: (h) => createCartesiaTts(transport.output, h),
+          llm: openAiCompatibleLlm,
+          timeZone: config.timeZone,
+          maxCallMs: voiceConfig.maxCallMs,
+        });
   let released = false;
   const release = () => {
     if (released) return;
@@ -110,12 +123,12 @@ function startAgent(ws: WebSocket, kind: "phone" | "browser", callId: string, tr
   };
   ws.on("close", release);
   ws.on("error", release);
-  log.info("voice", `${shortId(callId)} ${kind} call started (${activeCalls} active)`);
+  log.info("voice", `${shortId(callId)} ${kind} call started on ${engine} (${activeCalls} active)`);
   return agent;
 }
 
 function handlePhone(ws: WebSocket) {
-  let agent: VoiceAgent | null = null;
+  let agent: CallAgent | null = null;
   const callId = `phone_${randomUUID().replace(/-/g, "").slice(0, 20)}`;
   const send = (m: object) => ws.readyState === ws.OPEN && ws.send(JSON.stringify(m));
   const transport: Transport = {
@@ -206,6 +219,8 @@ export function attachVoice(server: Server) {
     for (const [t, exp] of streamTokens) if (exp < now) streamTokens.delete(t);
   }, 60_000).unref();
 
-  if (pipelineReady()) log.info("voice", `self-hosted voice ready: Deepgram ${voiceConfig.deepgram.model} → ${voiceConfig.llm.model} → Cartesia ${voiceConfig.cartesia.model}`);
+  const engine = voiceEngine();
+  if (engine === "gemini") log.info("voice", `self-hosted voice ready: speech-to-speech on ${voiceConfig.gemini.model} (voice ${voiceConfig.gemini.voice})`);
+  else if (engine === "cascade") log.info("voice", `self-hosted voice ready: Deepgram ${voiceConfig.deepgram.model} → ${voiceConfig.llm.model} → Cartesia ${voiceConfig.cartesia.model}`);
   if (phoneReady() && !voiceConfig.telnyx.publicKey) log.warn("voice", "TELNYX_PUBLIC_KEY not set: the phone webhook can't verify that requests come from Telnyx.");
 }

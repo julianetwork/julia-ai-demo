@@ -9,7 +9,7 @@ import { demoSessionsRouter } from "./routes/demoSessions.ts";
 import { toolsRouter } from "./routes/tools.ts";
 import { log } from "./logger.ts";
 import { voiceRouter } from "./voice/routes.ts";
-import { pipelineReady, phoneReady } from "./voice/config.ts";
+import { pipelineReady, phoneReady, voiceEngine } from "./voice/config.ts";
 
 export const app = express();
 app.disable("x-powered-by");
@@ -58,7 +58,7 @@ app.get("/api/health", (req, res) => {
     agentConfigured: Boolean(config.retellAgentId),
     toolSecretConfigured: Boolean(config.toolSecret),
     // Self-hosted pipeline (Deepgram → LLM → Cartesia): HD browser calls and the phone line.
-    selfHosted: { browser: pipelineReady(), phone: phoneReady() },
+    selfHosted: { browser: pipelineReady(), phone: phoneReady(), engine: voiceEngine() },
     // Counts only (no addresses): use proxyHops as the value for TRUST_PROXY when hosted.
     proxyHops: Number.isFinite(minHops) ? minHops : countHops(req.get("x-forwarded-for")),
     trustProxy: String(config.trustProxy),
